@@ -116,9 +116,11 @@
                     if (reentrant || this.nodeType !== 1 || typeof html !== 'string') {
                         origSet.call(this, html); return;
                     }
-                    /* 空容器首次填充、以及纯文本小替换：无状态可保，直接走原路径 */
+                    /* 空容器首次填充、纯文本小替换、整块大模板替换：无状态可保，直接走原路径。
+                       大字符串做 scroll/focus/selection 快照会额外吃几百毫秒，且整块重建
+                       本来就没有需要找回的焦点元素 —— 直接跳过。 */
                     var hasKids = !!(this.firstChild);
-                    if (!hasKids) { origSet.call(this, html); return; }
+                    if (!hasKids || html.length > 20000) { origSet.call(this, html); return; }
                     var sc = snapScroll(this), fc = snapFocus(this);
                     reentrant = true;
                     try { origSet.call(this, html); } finally { reentrant = false; }

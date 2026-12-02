@@ -90,8 +90,12 @@
 .n26-docknav-host:hover > .n26-dng {
     will-change: transform;
 }
-/* 滑动中：只加一层极淡体积光，绝不叠白色渐变把折射盖住 */
+/* 滑动中：只加一层极淡体积光，绝不叠白色渐变把折射盖住。
+   v2.9.97：滑行每帧都在改 transform，实时 backdrop-filter 会逐帧重采样背景，
+   用静态光晕顶上，滑行期间关掉折射，停下立刻恢复（.travel 由 JS 摘掉）。 */
 .n26-dng.travel {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
     background: rgba(255, 255, 255, 0.10);
     border-color: rgba(255, 255, 255, 0.30);
     box-shadow:

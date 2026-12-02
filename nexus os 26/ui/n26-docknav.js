@@ -87,12 +87,32 @@
         return out;
     }
 
+    var ENHANCED = [];
+    function pruneStale() {
+        for (var i = 0; i < ENHANCED.length; i++) {
+            var st = ENHANCED[i];
+            if (st.dead || (st.cont && !st.cont.isConnected)) {
+                st.dispose();
+                ENHANCED.splice(i--, 1);
+            }
+        }
+    }
+
     function enhance(cont, cfg) {
         if (cont.__n26dng) return;
         cfg = cfg || {};
         cfg.on = cfg.on || 'active';
         if (!itemsOf(cont, cfg).length) return;
-        cont.__n26dng = true;
+        var state = { cont: cont, obs: [], dead: false };
+        state.dispose = function () {
+            if (state.dead) return;
+            state.dead = true;
+            for (var k = 0; k < state.obs.length; k++) { try { state.obs[k].disconnect(); } catch (e) { } }
+            state.obs.length = 0;
+            try { delete cont.__n26dng; } catch (e) { }
+        };
+        cont.__n26dng = state;
+        ENHANCED.push(state);
         /* v2.9.94：玻璃常驻 → 选中项自己的灰胶囊底色必须让位，否则两层叠一起 */
         cont.classList.add('n26-docknav-host', 'n26-dng-persistent');
         if (getComputedStyle(cont).position === 'static') cont.style.position = 'relative';
@@ -551,7 +571,8 @@
         /* ★ 自激回路断点：自己给 cont / glass 加减 class 也会触发这个观察器，
            旧版因此每帧 align → place → 重建贴图。这里只在「结构变了或选中态变了」
            时才调度，且用 rAF 合并（一帧最多一次）。 */
-        new MutationObserver(function (recs) {
+        var contMO = new MutationObserver(function (recs) {
+            if (state.dead) return;
             var struct = false;
             for (var i = 0; i < recs.length; i++) if (recs[i].type === 'childList') { struct = true; break; }
             if (!struct) {
@@ -562,11 +583,15 @@
                 lastSig = activeSig();
             }
             scheduleAlign();
-        }).observe(cont, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+        });
+        contMO.observe(cont, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+        state.obs.push(contMO);
 
         try {
             if (typeof ResizeObserver === 'function') {
-                new ResizeObserver(function () { scheduleAlign(); }).observe(cont);
+                var contRO = new ResizeObserver(function () { if (!state.dead) scheduleAlign(); });
+                contRO.observe(cont);
+                state.obs.push(contRO);
             }
         } catch (e) { }
 
@@ -586,6 +611,7 @@
 
     function auto() {
         if (!document.body) return;
+        pruneStale();
         for (var r = 0; r < REGISTRY.length; r++) {
             var conf = REGISTRY[r];
             var els = document.querySelectorAll(conf[0]);
